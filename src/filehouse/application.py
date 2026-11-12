@@ -14,7 +14,7 @@ from shiboken6 import isValid
 
 from filehouse import APP_ID
 from filehouse.core import locations
-from filehouse.integration import appearance, style
+from filehouse.integration import appearance, icon_theme, style
 from filehouse.integration.island import IslandClient, IslandReporter
 from filehouse.integration.notifications import NotificationReporter, Notifier
 from filehouse.integration.portal import FileChooserPortal
@@ -208,6 +208,9 @@ def run(args, instance):
     app.setApplicationName(APP_ID)
     # On Wayland this is the app id the shell's dock matches against StartupWMClass
     QGuiApplication.setDesktopFileName(APP_ID)
+    # Outside Plasma and GNOME no platform theme names an icon theme, and Qt's own
+    # has almost none of the icons the app asks for
+    icon_theme.choose()
     # Python's garbage collector runs in whichever thread allocates enough, and a Qt
     # object whose wrapper it collects in a worker thread (a listing, a thumbnail)
     # aborts the process. It is for the main thread: off, and run from here
