@@ -314,3 +314,20 @@ def test_the_apps_icon_is_its_own_where_installed_and_the_file_managers_elsewher
     monkeypatch.setattr(style, "QIcon", IconTheme)
 
     assert style.app_icon() == asked_for
+
+
+def test_an_icon_the_theme_names_otherwise_is_found_by_its_other_name(qtbot, monkeypatch):
+    # Adwaita has the icons view of the list as "view-grid", not Breeze's name
+    asked = []
+
+    def has(name):
+        asked.append(name)
+        return name == "view-grid-symbolic"
+
+    monkeypatch.setattr(QIcon, "hasThemeIcon", staticmethod(has))
+    monkeypatch.setattr(QIcon, "fromTheme", staticmethod(lambda name: QIcon(name)))
+
+    style._theme_icon(("view-list-icons-symbolic", "view-list-icons"))
+
+    # The names asked for first, so a theme that has them uses its own
+    assert asked == ["view-list-icons-symbolic", "view-list-icons", "view-grid-symbolic"]
