@@ -427,8 +427,48 @@ def _sizes(largest):
     return needed
 
 
-def _theme_icon(names):
+# The icon names the app asks for are Breeze's, and other themes have some of these
+# icons under another name: Adwaita, the theme of GNOME and of a session without a
+# desktop (niri, Sway), has a "view-grid" and no "view-list-icons". Asked for when the
+# theme has none of the names given, the symbolic one first.
+_ALIASES = {
+    "archive-extract": ("package-x-generic",),
+    "archive-insert": ("package-x-generic",),
+    "document-export": ("go-jump", "document-send"),
+    "documentinfo": ("dialog-information",),
+    "edit-clear-history": ("edit-clear-all",),
+    "edit-copy-path": ("edit-copy",),
+    "edit-duplicate": ("edit-copy",),
+    "edit-entry": ("document-edit",),
+    "edit-link": ("insert-link",),
+    "edit-rename": ("document-edit",),
+    "edit-select-invert": ("selection-mode", "edit-select"),
+    "object-locked": ("changes-prevent",),
+    "transform-move": ("go-jump",),
+    "trash-empty": ("user-trash-full", "edit-clear-all"),
+    "view-hidden": ("view-reveal",),
+    "view-list-details": ("view-list",),
+    "view-list-icons": ("view-grid",),
+    "view-preview": ("document-print-preview",),
+    "view-private": ("view-conceal",),
+    "view-right-close": ("sidebar-show-right",),
+    "view-sort": ("view-sort-ascending",),
+    "view-split-left-right": ("view-dual",),
+}
+
+
+def _aliases(names):
+    found = []
     for name in names:
+        for alias in _ALIASES.get(name.removesuffix("-symbolic"), ()):
+            for candidate in (alias + "-symbolic", alias):
+                if candidate not in found:
+                    found.append(candidate)
+    return found
+
+
+def _theme_icon(names):
+    for name in (*names, *_aliases(names)):
         if QIcon.hasThemeIcon(name):
             return QIcon.fromTheme(name)
     for name in names:

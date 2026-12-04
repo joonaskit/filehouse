@@ -51,16 +51,17 @@ Everyday browsing and file operations work, and operations show in the shell's i
 
 ## Install
 
-Fedora:
+`./install.sh` installs the packages below, the app and its launcher entry, on Fedora and on Arch and the distributions based on it. By hand:
 
 ```sh
-sudo dnf install python3-pyside6 python3-gobject python3-libarchive-c
+sudo dnf install python3-pyside6 python3-gobject python3-libarchive-c   # Fedora
+sudo pacman -S --needed pyside6 python-gobject python-libarchive-c      # Arch
 python3 -m venv --system-site-packages .venv
 source .venv/bin/activate
 pip install -e '.[dev]'
 ```
 
-Use the distribution's PySide6 and PyGObject rather than the ones from PyPI, so that Qt and Gio share one event loop. `python3-libarchive-c` is for extracting and compressing archives; without it the app runs and leaves those out of the menu.
+Use the distribution's PySide6 and PyGObject rather than the ones from PyPI, so that Qt and Gio share one event loop. libarchive-c is for extracting and compressing archives; without it the app runs and leaves those out of the menu.
 
 ## Run
 

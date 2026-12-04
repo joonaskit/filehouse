@@ -13,7 +13,7 @@ A small file browser for KDE Plasma (Wayland), companion to the Quickshell Islan
 ## Setup and commands
 
 ```sh
-sudo dnf install python3-pyside6 python3-gobject python3-libarchive-c
+sudo dnf install python3-pyside6 python3-gobject python3-libarchive-c   # Arch: pacman -S pyside6 python-gobject python-libarchive-c
 python3 -m venv --system-site-packages .venv   # system site packages are needed for gi
 source .venv/bin/activate
 pip install -e '.[dev]'

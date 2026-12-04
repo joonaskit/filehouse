@@ -7,8 +7,10 @@ from pathlib import Path
 
 import pytest
 
-# UI tests must not open windows on the developer's desktop
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+# UI tests must not open windows on the developer's desktop. Set, not defaulted: a
+# session may export its own (niri's config often says "wayland"), and then every test
+# opened a real window that took the focus
+os.environ["QT_QPA_PLATFORM"] = "offscreen"
 
 # Tests never touch the real home directory or the real trash. GLib reads these
 # once, so they are set before anything imports gi.

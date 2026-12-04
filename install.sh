@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Dev-style install for Fedora: venv with system site packages, editable install,
+# Dev-style install for Fedora and Arch: venv with system site packages, editable install,
 # `filehouse` on PATH and a launcher entry. Safe to run again.
 #
 #   ./install.sh               install or update the app
@@ -28,13 +28,37 @@ portal_conf_dir="${XDG_CONFIG_HOME:-$HOME/.config}/xdg-desktop-portal"
 # PySide6 and PyGObject must come from the distribution (see CLAUDE.md). The libarchive
 # binding is optional to the app, which leaves archives out of its menu without it, but
 # not to an install: nothing in the app says it is missing.
+# The distribution is told by os-release's ID and ID_LIKE (CachyOS, EndeavourOS and
+# Manjaro say "arch"), read in a subshell so its names stay out of this script's.
+os_ids=" $(. /etc/os-release 2>/dev/null; echo "${ID:-} ${ID_LIKE:-}") "
+case "$os_ids" in
+    *" fedora "*)
+        packages=(python3-pyside6 python3-gobject python3-libarchive-c)
+        has_package() { rpm -q --quiet "$1"; }
+        install_packages() { sudo dnf install -y "$@"; }
+        manager=dnf
+        ;;
+    *" arch "*)
+        packages=(pyside6 python-gobject python-libarchive-c)
+        has_package() { pacman -Q "$1" >/dev/null 2>&1; }
+        # No -y: a sync without the upgrade is a partial upgrade, which Arch does not
+        # support. Without --noconfirm, so pacman's question is the user's to answer.
+        install_packages() { sudo pacman -S --needed "$@"; }
+        manager=pacman
+        ;;
+    *)
+        packages=()
+        echo "Not Fedora or Arch: install PySide6, PyGObject and libarchive-c for the"
+        echo "system's Python from your distribution's packages, not from PyPI."
+        ;;
+esac
 missing=()
-for pkg in python3-pyside6 python3-gobject python3-libarchive-c; do
-    rpm -q --quiet "$pkg" || missing+=("$pkg")
+for pkg in "${packages[@]}"; do
+    has_package "$pkg" || missing+=("$pkg")
 done
 if ((${#missing[@]})); then
-    echo "Installing ${missing[*]} with dnf"
-    sudo dnf install -y "${missing[@]}"
+    echo "Installing ${missing[*]} with $manager"
+    install_packages "${missing[@]}"
 fi
 
 # The system interpreter, because the distro packages are built for it.
