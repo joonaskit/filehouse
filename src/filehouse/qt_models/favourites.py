@@ -1,7 +1,8 @@
-"""The user's favourite folders: the places Dolphin keeps, as the app shows them.
+"""The user's favourite folders, as the app shows them.
 
-One list for the process, read from `user-places.xbel` and read again when another app
-(Dolphin, a file dialog) changes the file.
+One list for the process, kept in the places file Dolphin and KDE's file dialogs share
+(`user-places.xbel`) where there is one, and otherwise in the GTK bookmarks that Files
+(Nautilus) and GTK's file dialogs share. Read again when another app changes the file.
 """
 
 import os
@@ -11,7 +12,7 @@ from gi.repository import Gio
 from PySide6.QtCore import QFileSystemWatcher, QObject, QTimer, Signal
 
 from filehouse.core import locations
-from filehouse.integration import places
+from filehouse.integration import gtk_bookmarks, places
 
 _SETTLE_MS = 150
 
@@ -32,9 +33,10 @@ class Favourite:
 class Favourites(QObject):
     changed = Signal()
 
-    def __init__(self, path=None, settle_ms=_SETTLE_MS, parent=None):
+    def __init__(self, path=None, bookmarks_path=None, settle_ms=_SETTLE_MS, parent=None):
         super().__init__(parent)
-        self._file = places.PlacesFile(path)
+        self._places = places.PlacesFile(path)
+        self._bookmarks = gtk_bookmarks.GtkBookmarks(bookmarks_path)
         self._items = []
         self._watcher = QFileSystemWatcher(self)
         self._watcher.directoryChanged.connect(self._on_file_changed)
@@ -51,9 +53,20 @@ class Favourites(QObject):
         return list(self._items)
 
     @property
+    def _file(self):
+        """KDE's places file when it is there, the GTK bookmarks when it is not. Asked each
+        time: a KDE installed later takes over at the next change of its file."""
+        return self._places if self._places.exists else self._bookmarks
+
+    @property
     def available(self):
-        """Whether there is a places file to keep favourites in: Dolphin makes it."""
+        """Whether there is somewhere to keep favourites in."""
         return self._file.exists
+
+    @property
+    def path(self):
+        """The file the favourites are kept in now."""
+        return self._file.path
 
     def find(self, location):
         """The favourite for a folder, or None."""
@@ -111,9 +124,11 @@ class Favourites(QObject):
         ]
 
     def _watch(self):
-        """The file, and its folder: a file that is replaced is a new one to the watcher."""
-        folder = os.path.dirname(self._file.path)
-        wanted = [path for path in (folder, self._file.path) if os.path.exists(path)]
+        """Both files, and their folders: a file that is replaced is a new one to the
+        watcher, and KDE's being made moves the list over to it."""
+        paths = [self._places.path, self._bookmarks.path]
+        candidates = [os.path.dirname(path) for path in paths] + paths
+        wanted = list(dict.fromkeys(path for path in candidates if os.path.exists(path)))
         watched = set(self._watcher.directories() + self._watcher.files())
         stale = [path for path in watched if path not in wanted]
         if stale:

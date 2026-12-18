@@ -1348,7 +1348,7 @@ class MainWindow(QMainWindow):
         ):
             return None
         if not self._favourites.available:
-            self.show_error("Open Dolphin once: the favourites live in its list of places.")
+            self.show_error(f"The favourites cannot be kept in {self._favourites.path}.")
             return None
         name = locations.display_name(location)
         found = self._favourites.find(location)
