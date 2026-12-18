@@ -1,4 +1,4 @@
-"""The favourites: Dolphin's places as a bar under the toolbar."""
+"""The favourites: KDE's places, or the GTK bookmarks, as a group in the sidebar."""
 
 import os
 
@@ -50,8 +50,22 @@ def places_file(tmp_path):
 
 
 @pytest.fixture
-def favourites(qtbot, places_file):
-    return Favourites(str(places_file), settle_ms=20)
+def bookmarks_path(tmp_path):
+    return tmp_path / "config" / "gtk-3.0" / "bookmarks"
+
+
+@pytest.fixture
+def favourites(qtbot, places_file, bookmarks_path):
+    return Favourites(str(places_file), str(bookmarks_path), settle_ms=20)
+
+
+def nowhere(tmp_path):
+    """Favourites with no KDE places file and GTK bookmarks that cannot be made."""
+    (tmp_path / "a-file").write_text("")
+    return Favourites(
+        str(tmp_path / "nowhere" / "user-places.xbel"),
+        str(tmp_path / "a-file" / "gtk-3.0" / "bookmarks"),
+    )
 
 
 @pytest.fixture
@@ -107,8 +121,53 @@ def test_a_change_made_by_another_app_is_followed(qtbot, favourites, places_file
     assert titles(favourites) == ["Gamma"]
 
 
-def test_without_a_places_file_there_are_none_and_none_can_be_made(qtbot, tmp_path, tree):
-    favourites = Favourites(str(tmp_path / "no-such" / "user-places.xbel"))
+def test_without_a_places_file_the_gtk_bookmarks_are_used(qtbot, tmp_path, tree, bookmarks_path):
+    favourites = Favourites(
+        str(tmp_path / "no-such" / "user-places.xbel"), str(bookmarks_path), settle_ms=20
+    )
+
+    assert favourites.available
+    assert favourites.items == []
+    assert favourites.add(gfile(tree / "alpha"))
+    assert favourites.add(gfile(tree / "beta"), index=0)
+    assert favourites.rename(favourites.items[1], "First")
+
+    assert titles(favourites) == ["beta", "First"]
+    assert bookmarks_path.read_text() == (
+        f"{gfile(tree / 'beta').get_uri()}\n{gfile(tree / 'alpha').get_uri()} First\n"
+    )
+
+
+def test_a_change_files_makes_to_its_bookmarks_is_followed(qtbot, tmp_path, tree, bookmarks_path):
+    bookmarks_path.parent.mkdir(parents=True)
+    bookmarks_path.write_text("")
+    favourites = Favourites(
+        str(tmp_path / "no-such" / "user-places.xbel"), str(bookmarks_path), settle_ms=20
+    )
+
+    with qtbot.waitSignal(favourites.changed, timeout=TIMEOUT):
+        bookmarks_path.write_text(f"{gfile(tree / 'gamma').get_uri()} Gamma\n")
+
+    assert titles(favourites) == ["Gamma"]
+
+
+def test_a_places_file_made_later_takes_over(qtbot, tmp_path, tree, bookmarks_path):
+    bookmarks_path.parent.mkdir(parents=True)
+    bookmarks_path.write_text(f"{gfile(tree / 'alpha').get_uri()}\n")
+    places_path = tmp_path / "data" / "user-places.xbel"
+    places_path.parent.mkdir()
+    favourites = Favourites(str(places_path), str(bookmarks_path), settle_ms=20)
+    assert titles(favourites) == ["alpha"]
+
+    with qtbot.waitSignal(favourites.changed, timeout=TIMEOUT):
+        places_path.write_text(SAMPLE)
+
+    assert favourites.items == []
+    assert favourites.path == str(places_path)
+
+
+def test_where_nothing_can_be_written_there_are_none_and_none_can_be_made(qtbot, tmp_path, tree):
+    favourites = nowhere(tmp_path)
 
     assert not favourites.available
     assert favourites.items == []
@@ -148,14 +207,14 @@ def test_the_group_says_what_it_is_for_while_it_is_empty(qtbot, window):
     assert "Drag a folder here" in names
 
 
-def test_without_a_places_file_the_hint_says_where_it_comes_from(qtbot, tmp_path, tree, jobs):
-    favourites = Favourites(str(tmp_path / "nowhere" / "user-places.xbel"))
+def test_where_nothing_can_be_written_the_hint_says_where(qtbot, tmp_path, tree, jobs):
+    favourites = nowhere(tmp_path)
     window = MainWindow(gfile(tree), jobs=jobs, favourites=favourites)
     qtbot.addWidget(window)
 
-    assert "Not available yet" in sidebar_names(window)
-    row = sidebar_names(window).index("Not available yet")
-    assert "Open Dolphin once" in window._sidebar.item(row).toolTip()
+    assert "Not available" in sidebar_names(window)
+    row = sidebar_names(window).index("Not available")
+    assert favourites.path in window._sidebar.item(row).toolTip()
 
 
 def test_a_favourite_is_listed_under_its_heading(qtbot, window, favourites, tree):
@@ -285,15 +344,15 @@ def test_not_the_trash_or_the_recent_files(qtbot, window):
     assert window.toggle_favourite() is None
 
 
-def test_without_a_places_file_it_says_where_it_lives(qtbot, tmp_path, tree, jobs):
-    favourites = Favourites(str(tmp_path / "nowhere" / "user-places.xbel"))
+def test_where_nothing_can_be_written_it_says_where(qtbot, tmp_path, tree, jobs):
+    favourites = nowhere(tmp_path)
     window = MainWindow(gfile(tree), jobs=jobs, favourites=favourites)
     qtbot.addWidget(window)
     window.show()
 
     assert window.toggle_favourite() is None
 
-    assert "Dolphin" in window.statusBar().currentMessage()
+    assert favourites.path in window.statusBar().currentMessage()
 
 
 # Dropping

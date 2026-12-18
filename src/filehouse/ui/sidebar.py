@@ -301,11 +301,11 @@ class Sidebar(QListWidget):
 
     def _add_hint(self):
         available = self._favourites.available
-        item = QListWidgetItem("Drag a folder here" if available else "Not available yet")
+        item = QListWidgetItem("Drag a folder here" if available else "Not available")
         item.setToolTip(
             "Or press Ctrl+D in a folder"
             if available
-            else "Open Dolphin once: the favourites are kept in its list of places"
+            else f"The favourites cannot be kept in {self._favourites.path}"
         )
         item.setFlags(Qt.ItemFlag.NoItemFlags)
         item.setData(_HintRole, True)

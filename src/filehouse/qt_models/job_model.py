@@ -278,9 +278,13 @@ class JobModel(QObject):
     def _on_reported(self, job):
         if job not in self._jobs:
             return
+        # Read once, before anyone looks: the worker may end the job while job_changed is
+        # being handled, and the job must not count as ended before its observers saw it
+        # end. Its own final report comes after, and ends it then
+        final = job.state.is_final
         self._sample(job)
         self.job_changed.emit(job)
-        if not job.state.is_final or job.id in self._ended:
+        if not final or job.id in self._ended:
             return
         self._ended.add(job.id)
         self._last_report.pop(job.id, None)
