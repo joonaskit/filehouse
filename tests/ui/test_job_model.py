@@ -236,6 +236,29 @@ def test_a_report_held_back_is_sent_once_its_interval_is_over(qtbot, bare_jobs):
     jobs._jobs.remove(job)
 
 
+def test_a_job_that_ends_while_a_report_is_handled_ends_with_its_own_report(bare_jobs):
+    jobs = bare_jobs
+    job = SimpleNamespace(
+        id=-1, state=JobState.RUNNING, progress=JobProgress(), undo=None, cancel=lambda: None
+    )
+    jobs._jobs.append(job)
+    seen = []
+
+    def changed(job):
+        seen.append(job.state)
+        # The worker finishes while the UI thread is still on the running report
+        job.state = JobState.DONE
+
+    jobs.job_changed.connect(changed)
+    jobs._on_reported(job)
+    assert job.id not in jobs._ended
+
+    jobs._on_reported(job)
+    assert job.id in jobs._ended
+    assert seen == [JobState.RUNNING, JobState.DONE]
+    jobs._jobs.remove(job)
+
+
 def test_a_run_of_rules_is_one_job_and_one_undo(qtbot, jobs, tmp_path):
     import time
 
